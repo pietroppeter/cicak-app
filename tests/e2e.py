@@ -1,16 +1,12 @@
 """End-to-end check of a running playground: python3 tests/e2e.py [base-url]
 
 Adds the "Hot reloading basics" cells in every compiler/strategy combination and
-checks what ran. Hot reloading with `nim ic` does not link on Nim 2.4 (cicak
-experiments/hcr-ic), so the server refuses it: the check is that it says so.
-With --strict (and the server started with CICAK_TRY_HCR_IC=1) it is tried
-like the other modes.
+checks what ran. Hot reload with `nim ic` needs Nim >= 2.4.4.
 """
 import json, sys, time, urllib.request
 
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
 BASE = (args[0] if args else "http://localhost:8000").rstrip("/")
-STRICT = "--strict" in sys.argv
 NB = "01-hot-reload"
 
 
@@ -42,15 +38,6 @@ assert any(nb["id"] == NB for nb in info["notebooks"]), "notebook missing"
 for compiler in ["c", "ic"]:
     for strategy in ["hcr", "rerun"]:
         session = f"e2e-{compiler}-{strategy}-{int(time.time())}"
-        if compiler == "ic" and strategy == "hcr" and not STRICT:
-            print(f"\nnim {compiler}, {strategy} (unsupported)")
-            res = call("/api/add", {"session": session, "notebook": NB, "cell": f"{NB}/1",
-                                    "compiler": compiler, "strategy": strategy})
-            if not check(not res["ok"] and "nim ic" in res["error"] and not res["steps"],
-                         f"refused at once: {res['error']}"):
-                failures.append(f"nim {compiler} {strategy} refusal")
-            call("/api/restart", {"session": session})
-            continue
         print(f"\nnim {compiler}, {strategy}")
         good = True
         outputs = []

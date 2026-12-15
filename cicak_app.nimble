@@ -9,5 +9,5 @@ bin           = @["cicak_app"]
 
 # Dependencies
 
-requires "nim >= 2.4.0"
+requires "nim >= 2.4.4"
 requires "mummy >= 0.4.0"

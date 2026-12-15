@@ -7,36 +7,38 @@ on:
   workflow_dispatch:
 
 env:
-  NIM_BRANCH: version-2-4
-  NIM_DIR: ${{ github.workspace }}/../nim
+  NIM_VERSION: 2.4.4
 
 jobs:
-  # Builds the app with Nim 2.4 (from source, as in cicak's CI: the 2.4.0 release
-  # binaries lack nifler, which `nim ic` needs), starts it and adds cells in every
-  # compiler/strategy combination.
+  # Builds the app with Nim from the official linux_x64 tarball (as in cicak's CI:
+  # it ships nifler and nifmake, which `nim ic` needs; cached by its sha256), starts
+  # it and adds cells in every compiler/strategy combination.
   e2e:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      # actions/cache rejects paths with `..`, so Nim lives in the home directory
       - id: nim-sha
-        run: echo "sha=$(git ls-remote https://github.com/nim-lang/Nim refs/heads/$NIM_BRANCH | cut -f1)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "NIM_DIR=$HOME/nim" >> "$GITHUB_ENV"
+          url="https://nim-lang.org/download/nim-$NIM_VERSION-linux_x64.tar.xz"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "sha=$(curl -fsSL --retry 3 "$url.sha256" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - id: nim-cache
         uses: actions/cache@v4
         with:
           path: ${{ env.NIM_DIR }}
-          key: nim-${{ runner.os }}-${{ runner.arch }}-${{ steps.nim-sha.outputs.sha }}
-      - name: Build Nim, nifler and nifmake
+          key: nim-tarball-${{ runner.os }}-${{ runner.arch }}-${{ steps.nim-sha.outputs.sha }}
+      - name: Install Nim, nifler and nifmake
         if: steps.nim-cache.outputs.cache-hit != 'true'
         run: |
-          git clone --depth 1 -b "$NIM_BRANCH" https://github.com/nim-lang/Nim "$NIM_DIR"
-          cd "$NIM_DIR"
-          . config/build_config.txt
-          git clone -q "$nim_csourcesUrl" "$nim_csourcesDir"
-          git -C "$nim_csourcesDir" checkout -q "$nim_csourcesHash"
-          make -C "$nim_csourcesDir" -j"$(nproc)"
-          ./bin/nim c --hints:off --skipUserCfg --skipParentCfg koch
-          ./koch boot -d:release --skipUserCfg --skipParentCfg
-          rm -rf "$nim_csourcesDir"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/nim.tar.xz" "${{ steps.nim-sha.outputs.url }}"
+          echo "${{ steps.nim-sha.outputs.sha }}  $RUNNER_TEMP/nim.tar.xz" | sha256sum -c -
+          tar -xJf "$RUNNER_TEMP/nim.tar.xz" -C "$RUNNER_TEMP"
+          mv "$RUNNER_TEMP/nim-$NIM_VERSION" "$NIM_DIR"
+          for tool in nim nifler nifmake; do test -x "$NIM_DIR/bin/$tool"; done
+      # the tarball's nifler and nifmake are linked against musl (nim is static)
+      - run: dpkg -s musl > /dev/null 2>&1 || (sudo apt-get update -qq && sudo apt-get install -y -qq musl)
       - run: echo "$NIM_DIR/bin" >> "$GITHUB_PATH"
       - run: nim -v && ls "$NIM_DIR/bin"
       - run: ./deps.sh
@@ -54,6 +56,7 @@ jobs:
           for nb in 1 2 3; do node tests/snapshot.js http://localhost:8000 "snapshot-$nb-hcr.html" $nb c hcr; done
           node tests/snapshot.js http://localhost:8000 snapshot-2-rerun.html 2 c rerun
           node tests/snapshot.js http://localhost:8000 snapshot-1-ic-rerun.html 1 ic rerun
+          node tests/snapshot.js http://localhost:8000 snapshot-1-ic-hcr.html 1 ic hcr
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -62,7 +65,7 @@ jobs:
       - if: always()
         run: cat app.log
 
-  # The image Disco builds: Nim 2.4 from source, the app, the notebooks.
+  # The image Disco builds: Nim 2.4.4 from source, the app, the notebooks.
   docker:
     runs-on: ubuntu-24.04
     steps:
