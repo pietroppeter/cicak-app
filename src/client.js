@@ -14,9 +14,6 @@ const hints = {
 const compilers = [["c", "nim c"], ["ic", "nim ic"]];
 const strategies = [["rerun", "re-run all"], ["hcr", "hot reload"]];
 const selectedMark = "🦎";
-// hot reload with nim ic does not link on Nim 2.4 (cicak experiments/hcr-ic)
-const unsupported = (compiler, strategy) => compiler === "ic" && strategy === "hcr";
-const hcrIcNote = `Hot reload with nim ic is not available: Nim 2.4's incremental backend does not support hot code reloading (<a href="https://github.com/pietroppeter/cicak/tree/main/experiments/hcr-ic">why</a>).`;
 
 function renderMode() {
   let html = `<span></span>` + strategies.map(([, name]) => `<span class="col">${name}</span>`).join("");
@@ -24,9 +21,7 @@ function renderMode() {
     html += `<span class="row">${cname}</span>`;
     for (const [st, sname] of strategies) {
       const on = tab().compiler === c && tab().strategy === st;
-      html += unsupported(c, st)
-        ? `<button class="sq na" disabled role="radio" aria-checked="false" title="${cname}, ${sname}: not supported yet" aria-label="${cname}, ${sname}: not supported yet">n/a</button>`
-        : `<button class="sq" data-mode="${c}:${st}" role="radio" aria-checked="${on}" title="${cname}, ${sname}" aria-label="${cname}, ${sname}">${on ? selectedMark : ""}</button>`;
+      html += `<button class="sq" data-mode="${c}:${st}" role="radio" aria-checked="${on}" title="${cname}, ${sname}" aria-label="${cname}, ${sname}">${on ? selectedMark : ""}</button>`;
     }
   }
   $("mode").innerHTML = html;
@@ -83,7 +78,7 @@ function render() {
   }).join("");
   $("about").textContent = nb ? nb.about : "";
   renderMode();
-  $("strategy-hint").innerHTML = esc(hints[t.strategy]) + (t.compiler === "ic" ? " " + hcrIcNote : "");
+  $("strategy-hint").innerHTML = esc(hints[t.strategy]);
 
   $("session").innerHTML = t.added.map(({ cell, result }, i) => `
       <div class="cell done">
@@ -105,7 +100,7 @@ function render() {
       </div>` + (rest.length > 1 ? `<p class="later">then: ${rest.slice(1).map((c) => esc(c.title)).join(" · ")}</p>` : "");
 
   $("busy").innerHTML = state.busy ? `<p class="busy">${esc(state.busy)}</p>` : "";
-  for (const b of document.querySelectorAll("main button:not(.na)")) b.disabled = !!state.busy || (b.id === "restart" && !t.added.length);
+  for (const b of document.querySelectorAll("main button")) b.disabled = !!state.busy || (b.id === "restart" && !t.added.length);
 
   $("log-list").innerHTML = state.log.map((e) => e.note ? `<li><span class="label">${esc(e.note)}</span></li>` :
     `<li class="${e.ok ? "" : "bad"}"><b>${esc(e.cell)}</b> · ${esc(e.name)} · ${secs(e.ms)} ${e.ok ? "" : "· failed"}

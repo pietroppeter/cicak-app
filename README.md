@@ -15,10 +15,10 @@ results. The **mode** is a 2×2 grid (🦎 marks the selected square), per tab:
   top-level code runs) or *re-run all* (the program importing every cell is compiled
   and run from scratch, as INim does)
 
-Hot reload with `nim ic` is refused with an explanation: Nim 2.4's incremental
-backend does not support hot code reloading, so the build cannot link (details in
-cicak's [experiments/hcr-ic](https://github.com/pietroppeter/cicak/tree/main/experiments/hcr-ic)).
-Start the server with `CICAK_TRY_HCR_IC=1` to try it anyway, e.g. on a newer Nim.
+All four combinations work. Hot reload with `nim ic` needs Nim 2.4.4 or later: on
+2.4.0 the build cannot link (details in cicak's
+[experiments/hcr-ic](https://github.com/pietroppeter/cicak/tree/main/experiments/hcr-ic);
+fixed upstream by [nim-lang/Nim#26704](https://github.com/nim-lang/Nim/pull/26704)).
 
 Each added cell shows its output and the time of each step (compile, reload or run).
 The **log** lists every command with its duration and output. **Restart** starts the tab over;
@@ -121,7 +121,7 @@ throwaway. The image keeps Nim and gcc, since cells are compiled at run time.
 
 ## CI
 
-`e2e` builds Nim 2.4 from source (cached), builds the app and runs `tests/e2e.py`:
-the "Hot reloading basics" notebook in every mode, and checks that hot reload with
-`nim ic` is refused (`--strict` with `CICAK_TRY_HCR_IC=1` tries it for real). `docker` builds the image
+`e2e` installs Nim 2.4.4 from the official tarball (cached by its sha256), builds the
+app and runs `tests/e2e.py`: the "Hot reloading basics" notebook in all four modes.
+`docker` builds the image
 and runs the same test against the container.
